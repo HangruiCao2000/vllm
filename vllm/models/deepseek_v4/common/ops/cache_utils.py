@@ -829,6 +829,9 @@ class CombineTopkSwaIndicesKernel(
             "query_start_loc_ptr",
             "seq_lens_ptr",
             "gather_lens_ptr",
+            # One read per token; image batches slice these at any offset.
+            "left_visible_ptr",
+            "right_visible_ptr",
             "M",
             "N",
         ]
