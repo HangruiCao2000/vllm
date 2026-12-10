@@ -137,6 +137,29 @@ def test_matmul_batch_invariance_across_tuned_m_buckets(m, transpose_b, n, k):
     assert torch.equal(single_output[0], batch_output[0])
 
 
+@skip_unsupported
+@pytest.mark.skipif(not current_platform.is_cuda_alike(), reason="CUDA/ROCm only")
+def test_compiled_linear_looks_up_tiles_at_runtime(monkeypatch):
+    # Dynamo must not freeze the M-bucketed tile lookup (#54243).
+    seen = []
+    get_config = bi._get_matmul_config
+
+    def spy(m, *args):
+        seen.append((m, torch.compiler.is_compiling()))
+        return get_config(m, *args)
+
+    monkeypatch.setattr(bi, "_get_matmul_config", spy)
+    torch.manual_seed(0)
+    w = torch.randn(3840, 4096, device=DEVICE_TYPE, dtype=torch.bfloat16)
+    x = torch.randn(256, 4096, device=DEVICE_TYPE, dtype=torch.bfloat16)
+    compiled = torch.compile(bi.linear_batch_invariant, fullgraph=True, dynamic=True)
+    full = compiled(x, w)
+    for m in (1, 48, 256):
+        seen.clear()
+        assert torch.equal(compiled(x[:m], w), full[:m])
+        assert seen == [(m, False)]
+
+
 @pytest.fixture
 def batch_invariant_mode():
     # The overrides are process-global: remove them so later tests compare
