@@ -1733,6 +1733,22 @@ class D3ForSequenceClassificationConfig(Qwen3_5ForConditionalGenerationConfig):
             pooler_config.use_activation = False
 
 
+class JevForAudioDecisionConfig(Qwen3_5ForCausalLMConfig):
+    """Qwen-Audio-Jev reads its decision heads as one classifier."""
+
+    @staticmethod
+    def verify_and_update_model_config(model_config: "ModelConfig") -> None:
+        hf_config = model_config.hf_config
+        # The choice, noul and score heads, stacked in that order.
+        hf_config.num_labels = hf_config.num_decision_logits
+        # A question's probabilities are taken over its own rows of the heads,
+        # so the classifier returns raw logits unless activation is requested.
+        pooler_config = model_config.pooler_config
+        assert pooler_config is not None
+        if pooler_config.use_activation is None:
+            pooler_config.use_activation = False
+
+
 class Qwen3_5ForSlotDecisionConfig(Qwen3_5ForConditionalGenerationConfig):
     @staticmethod
     def verify_and_update_model_config(model_config: "ModelConfig") -> None:
@@ -1895,6 +1911,7 @@ MODELS_CONFIG_MAP: dict[str, type[VerifyAndUpdateConfig]] = {
     "ColBERTJinaRobertaModel": JinaRobertaModelConfig,
     "ColQwen3_5": ColQwen3_5Config,
     "D3ForSequenceClassification": D3ForSequenceClassificationConfig,
+    "JevForAudioDecision": JevForAudioDecisionConfig,
     "DeepseekV4ForCausalLM": DeepseekV4ForCausalLMConfig,
     "DeepseekV4ForConditionalGeneration": DeepseekV4ForCausalLMConfig,
     "DeepseekV41ForCausalLM": DeepseekV4ForCausalLMConfig,

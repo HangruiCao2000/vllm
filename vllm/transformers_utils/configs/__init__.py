@@ -72,6 +72,7 @@ _CLASS_TO_MODULE: dict[str, str] = {
     "OpenVLAConfig": "vllm.transformers_utils.configs.openvla",
     "OvisConfig": "vllm.transformers_utils.configs.ovis",
     "PixelShuffleSiglip2VisionConfig": "vllm.transformers_utils.configs.isaac",
+    "QwenAudioJevConfig": "vllm.transformers_utils.configs.qwen_audio_jev",
     "RicursiveConfig": "vllm.transformers_utils.configs.ricursive",
     "SpeculatorsConfig": "vllm.transformers_utils.configs.speculators",
     "UltravoxConfig": "vllm.transformers_utils.configs.ultravox",
@@ -163,6 +164,7 @@ __all__ = [
     "Inkling2ModelConfig",
     "Inkling2MMConfig",
     "Inkling2LoopMMConfig",
+    "QwenAudioJevConfig",
 ]
 
 

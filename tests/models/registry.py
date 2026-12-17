@@ -751,6 +751,11 @@ _SEQUENCE_CLASSIFICATION_EXAMPLE_MODELS = {
         },
         max_model_len=4096,
     ),
+    "JevForAudioDecision": _HfExamplesInfo(
+        "FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny",
+        extras={"base": "FunAudioLLM/Qwen-Audio-3.1-Jev"},
+        max_model_len=4096,
+    ),
     "GPT2ForSequenceClassification": _HfExamplesInfo(
         "vllm/sentiment-polish-gpt2-small"
     ),
