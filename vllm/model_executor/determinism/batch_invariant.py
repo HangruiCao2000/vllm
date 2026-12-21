@@ -838,8 +838,9 @@ def mean_dim(
     for i in range(dim + 1, len(shape)):
         K *= shape[i]
 
-    # Reshape input to 3D view (M, N, K)
-    input_3d = input.reshape(M, N, K)
+    # Triton picks the reduction order from the strides: always use unit stride.
+    M, K = M * K, 1
+    input_3d = input.movedim(dim, -1).reshape(M, N, K).contiguous()
 
     # Create output shape
     if keepdim:
@@ -852,7 +853,7 @@ def mean_dim(
     output = torch.empty(output_shape, dtype=dtype, device=input.device)
 
     # Reshape output for kernel
-    output_2d = output.reshape(M, 1, K).squeeze(1) if keepdim else output.reshape(M, K)
+    output_2d = output.reshape(M, K)
 
     # Launch kernel
     grid = (M * K,)
@@ -865,7 +866,7 @@ def mean_dim(
         input_3d.stride(1),
         input_3d.stride(2),
         output_2d.stride(0),
-        output_2d.stride(1) if output_2d.ndim > 1 else 0,
+        output_2d.stride(1),
         M,
         N,
         K,
