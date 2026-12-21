@@ -7,6 +7,7 @@ from typing import Any
 
 import torch
 import torch.distributed as dist
+import torch.nn.functional as F
 
 import vllm.envs as envs
 from vllm.model_executor.determinism.batch_invariant_configs import (
@@ -417,6 +418,11 @@ def matmul_persistent(
     NUM_SMS = num_compute_units(a.device.index)
     M, K = a.shape
     K, N = b.shape
+    if K % 16:
+        # Zero-pad K: Triton loads unaligned K rows ~10x slower; zeros keep bits.
+        a = F.pad(a, (0, -K % 16))
+        b = F.pad(b.t(), (0, -K % 16)).t()
+        K = a.shape[1]
     dtype = a.dtype
     # Allocates output.
     c = torch.empty((M, N), device=a.device, dtype=out_dtype or dtype)

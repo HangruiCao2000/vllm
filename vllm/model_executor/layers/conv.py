@@ -9,7 +9,10 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from vllm import envs
 from vllm.model_executor.custom_op import CustomOp
+from vllm.model_executor.determinism.batch_invariant import linear_batch_invariant
+from vllm.platforms import current_platform
 
 
 class ConvLayerBase(CustomOp):
@@ -76,6 +79,7 @@ class ConvLayerBase(CustomOp):
         self.enable_linear = (
             (self.kernel_size == self.stride)
             and not any(self.padding)
+            and all(d == 1 for d in self.dilation)
             and self.groups == 1
         )
         self.input_size = in_channels * math.prod(self.kernel_size)
@@ -103,6 +107,12 @@ class ConvLayerBase(CustomOp):
         s += f"bias={self.bias is not None}"
         return s
 
+    def _linear(self, x: torch.Tensor) -> torch.Tensor:
+        weight = self.weight.view(self.out_channels, self.input_size)
+        if envs.VLLM_BATCH_INVARIANT and not current_platform.is_cpu():
+            return linear_batch_invariant(x, weight, self.bias)
+        return F.linear(x, weight, self.bias)
+
 
 # --8<-- [start:conv2d]
 @CustomOp.register("conv2d")
@@ -120,11 +130,7 @@ class Conv2dLayer(ConvLayerBase):
         H, W = H // K1, W // K2
         x = x.unfold(2, K1, K1).unfold(3, K2, K2)
         x = x.permute(0, 2, 3, 1, 4, 5).reshape(-1, self.input_size)
-        x = F.linear(
-            x,
-            self.weight.view(self.out_channels, self.input_size),
-            self.bias,
-        )
+        x = self._linear(x)
         x = x.view(B, H, W, self.out_channels).permute(0, 3, 1, 2)
         return x
 
@@ -150,6 +156,9 @@ class Conv2dLayer(ConvLayerBase):
             return self._forward_conv(x)
 
     def forward_cuda(self, x: torch.Tensor) -> torch.Tensor:
+        # cuDNN conv2d results depend on the batch size.
+        if envs.VLLM_BATCH_INVARIANT and self.enable_linear:
+            return self._forward_mulmat(x)
         # By default, we use CUDNN's convolution ops with optimization.
         return self._forward_conv(x)
 
