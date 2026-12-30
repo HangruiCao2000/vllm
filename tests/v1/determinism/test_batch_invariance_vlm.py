@@ -100,14 +100,19 @@ def _assert_batch_invariant(llm: LLM, inputs: list[TextPrompt], sampling) -> Non
         )
 
 
-def _assert_vision_packing_invariant(is_rocm_aiter: bool, fa_version: int | None):
+def _assert_vision_packing_invariant(
+    is_rocm_aiter: bool, fa_version: int | None, head_size: int = 64
+):
     """Packing a shorter sequence must preserve the target's attention bits."""
     target_len = 1024
     packed_len = target_len + 256
     rng = torch.Generator(device="cuda").manual_seed(1234)
     qkv = [
         torch.randn(
-            (1, packed_len, 16, 64), dtype=torch.bfloat16, device="cuda", generator=rng
+            (1, packed_len, 1024 // head_size, head_size),
+            dtype=torch.bfloat16,
+            device="cuda",
+            generator=rng,
         )
         for _ in range(3)
     ]
@@ -135,8 +140,11 @@ def _assert_vision_packing_invariant(is_rocm_aiter: bool, fa_version: int | None
 
 
 @skip_if_not_vision_fa3
-def test_vision_fa3_batch_invariance() -> None:
-    _assert_vision_packing_invariant(is_rocm_aiter=False, fa_version=3)
+@pytest.mark.parametrize("fa_version,head_size", [(3, 64), (4, 128)])
+def test_vision_fa3_batch_invariance(fa_version: int, head_size: int) -> None:
+    _assert_vision_packing_invariant(
+        is_rocm_aiter=False, fa_version=fa_version, head_size=head_size
+    )
 
 
 @skip_if_not_vision_aiter

@@ -35,7 +35,7 @@ def vit_flash_attn_wrapper(
 
         if not current_platform.is_rocm() and fa_version is not None:
             kwargs["fa_version"] = fa_version
-        if fa_version == 3 and envs.VLLM_BATCH_INVARIANT:
+        if fa_version in (3, 4) and envs.VLLM_BATCH_INVARIANT:
             kwargs["num_splits"] = 1
 
     q_len = q.size(1)

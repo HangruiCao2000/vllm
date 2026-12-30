@@ -216,6 +216,7 @@ def flash_attn_varlen_func(
     dynamic_causal: "torch.Tensor | None" = None,
     gather_kv_indices=None,
     gather_kv_valid_length=None,
+    tile_mn=None,
 ):
     """dropout_p should be set to 0.0 during evaluation
     Supports multi-query and grouped-query attention (MQA/GQA) by passing in K, V with fewer heads
@@ -295,6 +296,7 @@ def flash_attn_varlen_func(
         gather_kv_indices: (total_q, k) int32 KV rows per query token, `-1` padded,
             k a multiple of 128. Requires q_v, excludes block_table. FA4 only.
         gather_kv_valid_length: (total_q,) int32, real entries per row. FA4 only.
+        tile_mn: (tile_m, tile_n) overriding the kernel's tile choice. FA4 only.
 
     Return:
         out: (total, nheads, headdim).
@@ -517,6 +519,7 @@ def flash_attn_varlen_func(
             v_descale=v_descale,
             output_scale=output_scale,
             fp8_kv_dequant=fa4_fp8_kv_dequant,
+            tile_mn=tile_mn,
         )
     else:
         raise ValueError(f"Unsupported FA version: {fa_version}")

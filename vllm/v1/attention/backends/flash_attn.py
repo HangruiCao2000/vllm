@@ -1566,6 +1566,7 @@ class FlashAttentionImpl(AttentionImpl):
             mm_prefix_query_ranges = attn_metadata.mm_prefix_query_range_tensor
             mm_mask_mod = None
             mm_aux = None
+            fa4_kwargs: dict[str, Any] = {}
             if (
                 mm_prefix_query_ranges is not None
                 and layer.use_mm_prefix
@@ -1601,6 +1602,14 @@ class FlashAttentionImpl(AttentionImpl):
                 # the built-in causal path shorts out / clips the mask_mod.
                 causal = False
                 sliding_window_size = None
+                # Clearing the window changes FA4's SM90 tile, so keep the tile
+                # that steps without mm_prefix ranges use.
+                if (
+                    self.batch_invariant_enabled
+                    and sw_val is not None
+                    and self.head_size == 256
+                ):
+                    fa4_kwargs["tile_mn"] = (128, 64)
 
             # R-SWA: use CuTE-DSL mask_mod on FA4 for exact token-level
             # mask without block-size approximation.  The mask_mod encodes
@@ -1704,6 +1713,7 @@ class FlashAttentionImpl(AttentionImpl):
                 s_aux=self.sinks,
                 mask_mod=rswa_mask_mod_fn or mm_mask_mod,
                 aux_tensors=rswa_aux or mm_aux,
+                **fa4_kwargs,
             )
             return output
 

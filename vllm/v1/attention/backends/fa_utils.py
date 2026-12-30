@@ -178,12 +178,13 @@ def get_flash_attn_version(
                 )
                 fa_version = 4
 
-        # FA4's batch-shape-dependent heuristics are SM100+ only; SM90 tiles
-        # depend on head dims and masking, and batch invariance forces 1 split.
+        # FA4's batch-shape-dependent heuristics are SM100+ only, except that SM90
+        # native FP8 picks its tile from max_seqlen_q. Other SM90 tiles depend on
+        # head dims and masking, and batch invariance forces 1 split.
         if (
             envs.VLLM_BATCH_INVARIANT
             and fa_version == 4
-            and device_capability.major != 9
+            and (device_capability.major != 9 or fp8_kv_cache)
         ):
             logger.warning_once(
                 "Cannot use FA version 4 with batch invariance, "

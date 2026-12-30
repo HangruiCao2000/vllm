@@ -836,13 +836,17 @@ class Gemma4Config(VerifyAndUpdateConfig):
         from vllm.platforms import current_platform
         from vllm.v1.attention.backends.fa_utils import is_fa_version_supported
         from vllm.v1.attention.backends.registry import AttentionBackendEnum
+        from vllm.v1.kv_cache_interface import is_quantized_kv_cache
 
         max_head_dim = max(head_dims.values())
 
         if (
             (
                 not envs.VLLM_BATCH_INVARIANT
-                or current_platform.is_device_capability_family(90)
+                or (
+                    current_platform.is_device_capability_family(90)
+                    and not is_quantized_kv_cache(vllm_config.cache_config.cache_dtype)
+                )
             )
             and is_fa_version_supported(4)
             and max_head_dim <= 512
